@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lazy Loading Мысал</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    
+    h1 {
+      text-align: center;
+      color: #333;
+      margin-bottom: 30px;
+    }
+    
+    .image-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    
+    .image-card {
+      background: white;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      transition: transform 0.3s;
+    }
+    
+    .image-card:hover {
+      transform: translateY(-5px);
+    }
+    
+    .image-wrapper {
+      position: relative;
+      width: 100%;
+      height: 250px;
+      background: #e0e0e0;
+      overflow: hidden;
+    }
+    
+    .lazy-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 0.5s;
+    }
+    
+    .lazy-image.loaded {
+      opacity: 1;
+    }
+    
+    .image-placeholder {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: #999;
+      font-size: 14px;
+    }
+    
+    .spinner {
+      border: 3px solid #f3f3f3;
+      border-top: 3px solid #3498db;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+    
+    @keyframes spin {
+      0% { transform: translate(-50%, -50%) rotate(0deg); }
+      100% { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+    
+    .image-info {
+      padding: 15px;
+    }
+    
+    .image-title {
+      font-weight: bold;
+      color: #333;
+      margin-bottom: 5px;
+    }
+    
+    .stats {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: white;
+      padding: 15px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      font-size: 14px;
+    }
+    
+    .stats div {
+      margin-bottom: 5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🖼️ Lazy Loading Технологиясы</h1>
+    
+    <div class="stats">
+      <div><strong>Жүктелген:</strong> <span id="loadedCount">0</span></div>
+      <div><strong>Барлығы:</strong> <span id="totalCount">0</span></div>
+    </div>
+    
+    <div class="image-grid" id="imageGrid"></div>
+  </div>
+
+  <script>
+    // Кескіндер массиві (Unsplash API-дан мысал URL-дер)
+    const images = [
+      { id: 1, url: 'https://picsum.photos/400/300?random=1', title: 'Табиғат көрінісі' },
+      { id: 2, url: 'https://picsum.photos/400/300?random=2', title: 'Қала архитектурасы' },
+      { id: 3, url: 'https://picsum.photos/400/300?random=3', title: 'Тау аймағы' },
+      { id: 4, url: 'https://picsum.photos/400/300?random=4', title: 'Теңіз жағалауы' },
+      { id: 5, url: 'https://picsum.photos/400/300?random=5', title: 'Орман көрінісі' },
+      { id: 6, url: 'https://picsum.photos/400/300?random=6', title: 'Күннің батысы' },
+      { id: 7, url: 'https://picsum.photos/400/300?random=7', title: 'Қыс мезгілі' },
+      { id: 8, url: 'https://picsum.photos/400/300?random=8', title: 'Гүлдер' },
+      { id: 9, url: 'https://picsum.photos/400/300?random=9', title: 'Жануарлар' },
+      { id: 10, url: 'https://picsum.photos/400/300?random=10', title: 'Космос' },
+      { id: 11, url: 'https://picsum.photos/400/300?random=11', title: 'Спорт' },
+      { id: 12, url: 'https://picsum.photos/400/300?random=12', title: 'Технология' }
+    ];
+
+    let loadedCount = 0;
+
+    // Статистиканы жаңарту
+    function updateStats() {
+      document.getElementById('loadedCount').textContent = loadedCount;
+      document.getElementById('totalCount').textContent = images.length;
+    }
+
+    // Intersection Observer қолдауын тексеру
+    function checkIntersectionObserverSupport() {
+      return 'IntersectionObserver' in window;
+    }
+
+    // Кескінді жүктеу функциясы
+    function loadImage(img, imageUrl) {
+      img.src = imageUrl;
+      img.onload = function() {
+        img.classList.add('loaded');
+        const spinner = img.parentElement.querySelector('.spinner');
+        if (spinner) spinner.remove();
+        loadedCount++;
+        updateStats();
+      };
+    }
+
+    // Intersection Observer арқылы lazy loading
+    function initLazyLoadingWithObserver() {
+      const options = {
+        root: null, // viewport
+        rootMargin: '50px', // 50px алдын-ала жүктеу
+        threshold: 0.01
+      };
+
+      const observer = new IntersectionObserver((entries, observer) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            const img = entry.target;
+            const imageUrl = img.dataset.src;
+            loadImage(img, imageUrl);
+            observer.unobserve(img); // Жүктелгеннен кейін бақылауды тоқтату
+          }
+        });
+      }, options);
+
+      // Барлық lazy кескіндерді бақылау
+      document.querySelectorAll('.lazy-image').forEach(img => {
+        observer.observe(img);
+      });
+    }
+
+    // Fallback: Scroll event арқылы lazy loading
+    function initLazyLoadingWithScroll() {
+      let scrollTimeout;
+      
+      function checkImagesInView() {
+        const images = document.querySelectorAll('.lazy-image:not(.loaded)');
+        
+        images.forEach(img => {
+          const rect = img.getBoundingClientRect();
+          const windowHeight = window.innerHeight || document.documentElement.clientHeight;
+          
+          // Егер кескін viewport-та немесе оған жақын болса
+          if (rect.top <= windowHeight + 50 && rect.bottom >= -50) {
+            const imageUrl = img.dataset.src;
+            loadImage(img, imageUrl);
+          }
+        });
+      }
+
+      // Scroll оқиғасын оптимизациялау (throttle)
+      function handleScroll() {
+        if (scrollTimeout) {
+          clearTimeout(scrollTimeout);
+        }
+        scrollTimeout = setTimeout(checkImagesInView, 100);
+      }
+
+      window.addEventListener('scroll', handleScroll);
+      window.addEventListener('resize', handleScroll);
+      
+      // Бастапқы тексеру
+      checkImagesInView();
+    }
+
+    // HTML жасау
+    function createImageCards() {
+      const grid = document.getElementById('imageGrid');
+      
+      images.forEach(image => {
+        const card = document.createElement('div');
+        card.className = 'image-card';
+        
+        card.innerHTML = `
+          <div class="image-wrapper">
+            <div class="spinner"></div>
+            <img class="lazy-image" data-src="${image.url}" alt="${image.title}">
+          </div>
+          <div class="image-info">
+            <div class="image-title">${image.title}</div>
+            <div style="color: #666; font-size: 12px;">ID: ${image.id}</div>
+          </div>
+        `;
+        
+        grid.appendChild(card);
+      });
+    }
+
+    // Бастапқы инициализация
+    function init() {
+      createImageCards();
+      updateStats();
+
+      if (checkIntersectionObserverSupport()) {
+        console.log('✅ IntersectionObserver қолдау табады - заманауи әдіс қолданылады');
+        initLazyLoadingWithObserver();
+      } else {
+        console.log('⚠️ IntersectionObserver қолдау таппады - fallback әдісі қолданылады');
+        initLazyLoadingWithScroll();
+      }
+    }
+
+    // Бет жүктелгенде іске қосу
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  </script>
+</body>
+</html>
